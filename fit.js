@@ -14,6 +14,8 @@
     bench: [C.bench, 1], incline_db: [C.bench, 9], db_bench: [C.bench, 6], incline_bench: [C.bench, 8],
     chest_press: [C.bench, null], incline_press_m: [C.bench, null], flys: [C.flye, 2], cable_cross: [C.flye, 0],
     pec_deck: [C.flye, null], dips_chest: [C.triceps, 2],
+    pushup: [C.pushUp, 77], pushup_wide: [C.pushUp, 69], pushup_incline: [C.pushUp, 27], pushup_decline: [C.pushUp, 13],
+    pushup_plyo: [C.pushUp, 19], pushup_one_arm: [C.pushUp, 38], pushup_close: [C.pushUp, 15], pushup_handstand: [C.pushUp, 25],
     db_ohp: [C.shoulder, 24], ohp: [C.shoulder, 14], shoulder_press_m: [C.shoulder, null],
     lat_raise_cable: [C.lateral, 14], lat_raise_db: [C.lateral, 34], lat_raise_m: [C.lateral, null],
     reverse_pec: [C.flye, 11], face_pull: [C.row, 5], rear_delt_db: [C.lateral, 3],
@@ -36,7 +38,7 @@
   // Eigene Übungen: Kategorie grob über die Muskelgruppe
   const BY_MUSCLE = { 'Brust': C.bench, 'Schultern': C.shoulder, 'Trizeps': C.triceps, 'Rücken': C.row, 'Bizeps': C.curl,
     'Beine': C.squat, 'Beinbeuger & Po': C.deadlift, 'Waden': C.calf, 'Bauch': C.crunch };
-  const TIMED = { plank: 1 }; // «Wdh.» sind hier Sekunden
+  const TIMED = Object.assign({ plank: 1 }, ...Object.entries(window.EXKIND || {}).filter(([, k]) => k === 'sec').map(([id]) => ({ [id]: 1 }))); // «Wdh.» sind hier Sekunden
 
   // Reines Cardio-Training → passende Sportart (sport, sub_sport)
   const CARDIO_SPORT = { cardio_stair: [4, 16], cardio_tread: [1, 1], cardio_bike: [2, 6], cardio_ell: [4, 15],

@@ -13,6 +13,12 @@ window.CATALOG = [
   ['cable_cross','Cable Crossover','Leicht nach vorne lehnen, ein Fuss vor|Arme leicht gebeugt|Hände vor dem Körper zusammenführen, kurz halten'],
   ['pec_deck','Butterfly (Maschine)','Griffe auf Brusthöhe|Ellbogen leicht gebeugt|Langsam öffnen, Gewichte nicht aufschlagen lassen'],
   ['dips_chest','Dips (Brust)','Oberkörper nach vorne lehnen|Bis Oberarme etwa parallel absenken|Schultern nicht hochziehen'],
+  ['pushup','Liegestütze','Hände etwas breiter als schulterbreit|Körper vom Kopf bis zu den Fersen gerade, Bauch und Po fest|Brust bis knapp über den Boden, Ellbogen ca. 45° vom Körper'],
+  ['pushup_wide','Liegestütze breit','Hände deutlich breiter als schulterbreit|Körper gerade, kein Hohlkreuz|Tief absenken für Dehnung in der Brust'],
+  ['pushup_incline','Liegestütze erhöht (Hände auf Bank)','Hände auf Bank, Stuhl oder Tischkante|Je höher die Hände, desto leichter|Brust zur Kante, Körper bleibt gerade'],
+  ['pushup_decline','Liegestütze mit erhöhten Füssen','Füsse auf Bank oder Stuhl|Mehr Last auf obere Brust und Schultern|Hüfte nicht durchhängen lassen'],
+  ['pushup_plyo','Explosive Liegestütze','Langsam absenken, explosiv hochdrücken|Hände kurz vom Boden lösen (Profis klatschen)|Weich in leicht gebeugten Armen landen'],
+  ['pushup_one_arm','Einarmige Liegestütze','Beine breit für Stabilität|Freie Hand auf den Rücken|Hüfte gerade halten, nicht verdrehen',true],
  ]],
  ['Schultern',[
   ['db_ohp','Schulterdrücken (KH)','Rücken an die Lehne, Bauch fest|Hanteln auf Ohrhöhe starten|Nach oben drücken, kein Hohlkreuz'],
@@ -23,6 +29,7 @@ window.CATALOG = [
   ['lat_raise_m','Seitheben (Maschine)','Polster an die Oberarme|Bis Schulterhöhe heben|Oben kurz halten'],
   ['reverse_pec','Reverse Pec Deck','Brust an die Lehne, Griffe auf Schulterhöhe|Arme leicht gebeugt nach hinten führen|Bewegung aus der hinteren Schulter'],
   ['face_pull','Face Pulls','Seil auf Augenhöhe|Zum Gesicht ziehen, Ellbogen hoch|Am Ende Hände nach aussen drehen'],
+  ['pushup_handstand','Handstand-Liegestütze (an der Wand)','Handstand mit Rücken zur Wand, Hände schulterbreit|Kopf kontrolliert Richtung Boden absenken|Erst nur Teilbewegung, Polster unter den Kopf'],
   ['rear_delt_db','Vorgebeugtes Seitheben (KH)','Oberkörper fast waagrecht|Arme seitlich heben, Ellbogen leicht gebeugt|Leichtes Gewicht, sauber'],
  ]],
  ['Trizeps',[
@@ -30,6 +37,7 @@ window.CATALOG = [
   ['tri_rope','Pushdown mit Seil','Ellbogen fixiert|Unten Seil auseinanderziehen|Langsam zurück bis ca. 90°'],
   ['overhead_ext','Überkopf-Trizepsstrecken (Kabel)','Rücken zum Kabel, Seil hinter dem Kopf|Ellbogen zeigen nach vorne|Arme über Kopf strecken'],
   ['skullcrusher','French Press / Skullcrusher','Stange zur Stirn oder hinter den Kopf absenken|Ellbogen zeigen zur Decke|Nur im Ellbogen bewegen'],
+  ['pushup_close','Enge Liegestütze (Diamond)','Hände unter der Brust, Daumen und Zeigefinger als Raute (oder schulterbreit eng)|Ellbogen eng am Körper nach hinten|Körper gerade, Brust zu den Händen'],
   ['dips','Dips (Trizeps)','Oberkörper aufrecht|Ellbogen nach hinten, nah am Körper|Oben strecken ohne durchzudrücken'],
   ['close_bench','Enges Bankdrücken','Griff schulterbreit|Ellbogen eng am Körper|Zur unteren Brust absenken'],
   ['kickback','Trizeps-Kickbacks','Oberkörper vorgebeugt, Oberarm parallel zum Boden|Unterarm nach hinten strecken|Oberarm bleibt still',true],
@@ -87,6 +95,15 @@ window.CATALOG = [
   ['plank','Plank (Sek.)','Ellbogen unter den Schultern|Körper gerade, Po nicht hoch|Bauch und Po anspannen'],
  ]],
 ];
+
+/* Übungen mit Körpergewicht: «kg» ist nur das Zusatzgewicht (leer bzw. 0 = ohne).
+   Zeitübungen: statt Wdh. werden Sekunden eingetragen. */
+window.EXKIND = {
+ pullup:'bw', dips:'bw', dips_chest:'bw', leg_raise:'bw',
+ pushup:'bw', pushup_wide:'bw', pushup_incline:'bw', pushup_decline:'bw', pushup_plyo:'bw', pushup_one_arm:'bw',
+ pushup_close:'bw', pushup_handstand:'bw',
+ plank:'sec',
+};
 
 /* Cardio: [id, Name, Icon, Felder] – mögliche Felder: min, dist, floors, spm, speed, incline, level, kcal, hr */
 window.CARDIO = [

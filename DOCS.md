@@ -12,9 +12,10 @@ Eine eigenständige Web-App (PWA) zum Tracken des Trainings. Sie wird über GitH
 - **Eingabe:** Pro Satz kg und Wdh. mit −/+ Knöpfen. Die Werte vom letzten Mal werden angezeigt und vorausgefüllt. Das Gewicht steigt automatisch, wenn alle Wdh. geschafft wurden.
 - **Pausen-Timer:** Startet automatisch, mit Ton, Restzeit-Balken und ±15 s. Die Pause ist pro Übung einstellbar.
 - **Flexibel:** Übungen tauschen (nur heute oder dauerhaft im Plan), hinzufügen, umsortieren und entfernen. Eigene Übungen lassen sich anlegen.
+- **Körpergewicht und Zeit:** Bei Körpergewichtsübungen (Klimmzüge, Dips, Liegestütze, Beinheben hängend) steht im kg-Feld nur das Zusatzgewicht, ohne Zusatzgewicht bleibt es leer (= 0). Rekorde zählen dann die Wdh. Beim Plank kommen die Sekunden ins Wdh.-Feld, die Spalte heisst dort «Sek.». Welche Übungen das betrifft, steht in `EXKIND` in `exercises.js`.
 - **Einseitige Übungen:** Links und Rechts werden getrennt erfasst.
 - **Notizen:** pro Übung (z. B. Sitzeinstellung) und pro Training.
-- **Ausführung:** Bildanimation (zwei Fotos im Wechsel), 3 Technik-Tipps und ein Link zur YouTube-Suche nach der Übung. Die Bibliothek hat 66 Kraftübungen, alle mit Bildern.
+- **Ausführung:** Bildanimation (zwei Fotos im Wechsel), 3 Technik-Tipps und ein Link zur YouTube-Suche nach der Übung. Die Bibliothek hat 74 Kraftübungen, alle mit Bildern, darunter 8 Liegestütz-Varianten fürs Training zuhause.
 - **Cardio:** 8 Arten mit passenden Feldern (Stairmaster, Laufband, Velo/Ergometer, Crosstrainer, Rudergerät, Laufen draussen, Spazieren, Andere).
 - **Auswertung:** Rekorde (🏆 nach dem Training), Verlaufskurve pro Übung, Körpergewicht (7/30 Tage), Cardio-Minuten pro Woche und ein nach Wochen gruppierter Verlauf.
 - **Plan-Editor:** Tage und Übungen bearbeiten, Sätze, Wdh., Pause und Cardio-Ziel einstellen.
@@ -45,7 +46,7 @@ Reines HTML, CSS und JavaScript, ohne Framework und ohne Build.
 | `features.js` | Zusatzfunktionen: Heatmap, Abzeichen, Jahresrückblick, 1RM, Ghost, Scheiben-Rechner, Sprache, Schnell-Training, Bilder. Wird nach dem Hauptskript geladen und über `window.GTX` eingehängt. Fehlt die Datei, läuft die Grund-App weiter. |
 | `exercises.js` | Übungsbibliothek (`CATALOG`) und Cardio-Arten (`CARDIO`), selbst editierbar |
 | `fit.js` | FIT-Export für Garmin/Strava, inklusive Zuordnung der Übungen zu Garmins Übungstypen (`EX`) |
-| `sw.js` | Service Worker für den Offline-Modus: App-Dateien kommen sofort aus dem Cache `gym-tracker-v6` und werden im Hintergrund erneuert, Bilder liegen im Cache `gym-tracker-img` |
+| `sw.js` | Service Worker für den Offline-Modus: App-Dateien kommen sofort aus dem Cache `gym-tracker-v7` und werden im Hintergrund erneuert, Bilder liegen im Cache `gym-tracker-img` |
 | `manifest.webmanifest`, Icons | Für die Installation auf dem Homescreen |
 | `img/` | Übungsbilder `<id>_0.jpg` und `<id>_1.jpg` aus [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (Public Domain), etwa 2,6 MB |
 

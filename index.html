@@ -168,7 +168,7 @@ CARDIO.forEach(([id,name,icon,fields])=>CARD[id]={id,name,icon,fields,muscle:'Ca
 const isCardio = id => !!CARD[id] || String(id).startsWith('cardio_');
 
 /* ================= State ================= */
-const APP_VERSION='6';
+const APP_VERSION='7';
 /* Zusatzfunktionen aus features.js (Heatmap, Abzeichen, Ghost usw.). Fehlt die Datei, läuft die App ohne sie weiter. */
 const fx=(n,...a)=>window.GTX&&GTX[n]?GTX[n](...a):'';
 const DEF_SETTINGS={step:2.5,defRest:90,defSets:3,defRepMin:8,defRepMax:12,autoTimer:true,autoInc:true,sound:true,vibrate:true,wake:true,notify:false};
@@ -206,6 +206,8 @@ let hDepth=0, hSkip=0;
 try{ history.replaceState({d:0},'') }catch(e){}
 
 function exInfo(id){ return CAT[id] || CARD[id] || (S.lib.custom||[]).find(c=>c.id===id) || {id,name:id,muscle:'',cues:[]} }
+const exKind=id=>(window.EXKIND||{})[id]||'';  // 'bw' = Körpergewicht (kg = Zusatzgewicht), 'sec' = Sekunden statt Wdh.
+const setHead=(id,uni)=>`<tr><th></th><th>${exKind(id)?'+kg':'kg'}</th>${uni?(exKind(id)==='sec'?'<th>Links s</th><th>Rechts s</th>':'<th>Links</th><th>Rechts</th>'):`<th>${exKind(id)==='sec'?'Sek.':'Wdh.'}</th>`}<th></th></tr>`;
 function imgHTML(id,cls){ const i=exInfo(id);
   if(i.img) return `<div class="anim ${cls||''}"><img src="img/${esc(id)}_0.jpg" alt="" loading="lazy"><img class="b" src="img/${esc(id)}_1.jpg" alt="" loading="lazy"></div>`;
   return '' }
@@ -404,18 +406,20 @@ function vWorkout(){
       return }
     const last=lastFor(it.exId), doneN=it.rows.filter(r=>r.done).length, all=doneN===it.rows.length;
     h+=`<div class="card ${all?'alldone':''}${fx('cardCls',i)}"><div class="exhead">${thumbHTML(it.exId)}<div class="grow"><div class="between"><div class="exname">${esc(it.name)}</div><span class="muted">${doneN}/${it.rows.length}</span></div>
-      <div class="chips"><span class="chip">${it.sets}×${it.repMin}–${it.repMax}</span><button class="chip hl" data-act="rest-edit" data-i="${i}">⏱ ${fmtT(it.rest)}</button>${it.uni?'<span class="chip hl">einseitig</span>':''}${fx('exChips',i,it)}</div></div></div>`;
+      <div class="chips"><span class="chip">${it.sets}×${it.repMin}–${it.repMax}${exKind(it.exId)==='sec'?' s':''}</span>${exKind(it.exId)==='bw'?'<span class="chip">Körpergewicht</span>':''}<button class="chip hl" data-act="rest-edit" data-i="${i}">⏱ ${fmtT(it.rest)}</button>${it.uni?'<span class="chip hl">einseitig</span>':''}${fx('exChips',i,it)}</div></div></div>`;
     if(S.restEdit===i) h+=`<div class="restbox"><button class="btn sm ghost" data-act="rest-m" data-i="${i}">−15 s</button><b>${fmtT(it.rest)}</b><button class="btn sm ghost" data-act="rest-p" data-i="${i}">+15 s</button></div>
       <div class="row" style="margin-top:6px">${planDayEx()?`<button class="btn xs ghost" data-act="rest-save" data-i="${i}">Im Plan speichern</button>`:''}<button class="btn xs" data-act="rest-close">Fertig</button></div>`;
     h+= last?`<div class="muted" style="margin-top:8px">Letztes Mal (${fmtD(last.date)}): <span style="color:var(--txt)">${last.sets.map(fmtSet).join(' · ')}</span></div>`
-            :`<div class="muted" style="margin-top:8px">Erstes Mal – Gewicht wählen, bei dem ${it.repMax} Wdh. knapp gehen.</div>`;
+            :`<div class="muted" style="margin-top:8px">${exKind(it.exId)==='sec'?'Erstes Mal – trag die gehaltenen Sekunden ein. Zusatzgewicht (z. B. Scheibe auf dem Rücken) ins kg-Feld, sonst leer lassen.'
+              :exKind(it.exId)==='bw'?'Erstes Mal – mit Körpergewicht: kg leer lassen (= 0). Nur Zusatzgewicht (Gurt, Weste) eintragen.'
+              :`Erstes Mal – Gewicht wählen, bei dem ${it.repMax} Wdh. knapp gehen.`}</div>`;
     if(it.suggested) h+=`<div class="badge">↑ Gewicht erhöht (+${step} kg)</div>`;
     h+=vNote(it.exId);
-    h+=`<table><tr><th></th><th>kg</th>${it.uni?'<th>Links</th><th>Rechts</th>':'<th>Wdh.</th>'}<th></th></tr>`;
+    h+=`<table>${setHead(it.exId,it.uni)}`;
     it.rows.forEach((r,j)=>{ const ls=last&&(last.sets[j]||last.sets[last.sets.length-1]);
       const ph=f=>ls&&ls[f]!=null&&ls[f]!==''?esc(ls[f]):(ls&&f==='repsR'?esc(ls.reps):it.repMin+'–'+it.repMax);
       h+=`<tr class="${r.done?'done':''}"><td class="n">${j+1}</td>
-        <td><div class="kgwrap"><button class="pm" data-act="kgm" data-i="${i}" data-j="${j}">−</button><input type="number" inputmode="decimal" step="0.25" data-k="kg${i}_${j}" data-f="kg" data-i="${i}" data-j="${j}" value="${esc(r.kg)}" placeholder="${ls?esc(ls.kg):'kg'}"><button class="pm" data-act="kgp" data-i="${i}" data-j="${j}">+</button></div></td>
+        <td><div class="kgwrap"><button class="pm" data-act="kgm" data-i="${i}" data-j="${j}">−</button><input type="number" inputmode="decimal" step="0.25" data-k="kg${i}_${j}" data-f="kg" data-i="${i}" data-j="${j}" value="${esc(r.kg)}" placeholder="${ls?esc(ls.kg):exKind(it.exId)?'0':'kg'}"><button class="pm" data-act="kgp" data-i="${i}" data-j="${j}">+</button></div></td>
         <td style="width:${it.uni?18:24}%"><input type="number" inputmode="numeric" data-k="rp${i}_${j}" data-f="reps" data-i="${i}" data-j="${j}" value="${esc(r.reps)}" placeholder="${ph('reps')}"></td>
         ${it.uni?`<td style="width:18%"><input type="number" inputmode="numeric" data-k="rr${i}_${j}" data-f="repsR" data-i="${i}" data-j="${j}" value="${esc(r.repsR)}" placeholder="${ph('repsR')}"></td>`:''}
         <td style="width:48px"><button class="chk" data-act="done" data-i="${i}" data-j="${j}">✓</button></td></tr>${fx('ghostRow',i,j,it,r,last)}` });
@@ -453,7 +457,7 @@ function vEditSess(){ const s=S.editSess;
     if(e.cardio){ const fl=(CARD[e.exId]||{}).fields||Object.keys(e.cardio);
       h+=`<div class="cgrid">${fl.map(f=>`<div><label>${esc((CARDIO_FIELDS[f]||[f])[0])}</label><input type="number" inputmode="decimal" data-k="esc${i}_${f}" data-esc="${f}" data-i="${i}" value="${esc(e.cardio[f]??'')}"></div>`).join('')}</div></div>`; return }
     const uni=e.uni||(e.sets||[]).some(x=>x.repsR!=null);
-    h+=`<table><tr><th></th><th>kg</th>${uni?'<th>Links</th><th>Rechts</th>':'<th>Wdh.</th>'}<th></th></tr>`;
+    h+=`<table>${setHead(e.exId,uni)}`;
     (e.sets||[]).forEach((st,j)=>{ h+=`<tr><td class="n">${j+1}</td><td><input type="number" inputmode="decimal" data-k="es${i}_${j}k" data-es="kg" data-i="${i}" data-j="${j}" value="${esc(st.kg)}"></td><td><input type="number" inputmode="numeric" data-k="es${i}_${j}r" data-es="reps" data-i="${i}" data-j="${j}" value="${esc(st.reps)}"></td>${uni?`<td><input type="number" inputmode="numeric" data-k="es${i}_${j}rr" data-es="repsR" data-i="${i}" data-j="${j}" value="${esc(st.repsR??'')}"></td>`:''}<td style="width:44px"><button class="btn xs danger" data-act="es-delset" data-i="${i}" data-j="${j}">✕</button></td></tr>` });
     h+=`</table><div class="tools"><button class="btn xs ghost" data-act="es-addset" data-i="${i}">+ Satz</button></div></div>` });
   h+=`<div class="card"><div class="muted" style="margin-bottom:6px">Notiz</div><textarea data-k="esnote" data-esnote="1">${esc(s.note||'')}</textarea></div>
@@ -633,7 +637,7 @@ document.addEventListener('click',async e=>{
     if(!r.done){ const tr=b.closest('tr'), get=f=>tr.querySelector(`[data-f=${f}]`);
       const fill=f=>{ const el=get(f); if(el&&r[f]===''&&num(el.placeholder)!=null&&!el.placeholder.includes('–')) r[f]=el.placeholder };
       fill('kg'); fill('reps'); if(it.uni) fill('repsR');
-      if(r.reps===''){toast(it.uni?'Wiederholungen links eintragen':'Wiederholungen eintragen');get('reps').focus();return}
+      if(r.reps===''){toast(exKind(it.exId)==='sec'?'Sekunden eintragen':it.uni?'Wiederholungen links eintragen':'Wiederholungen eintragen');get('reps').focus();return}
       if(it.uni&&r.repsR===''){toast('Wiederholungen rechts eintragen');get('repsR').focus();return}
       r.done=true; if(ST().vibrate!==false){try{navigator.vibrate&&navigator.vibrate(15)}catch(err){}} const allDone=it.rows.every(x=>x.done), nxt=D.items[i+1];
       if(ST().autoTimer!==false&&!fx('ssSkip',i)) startTimer(it.rest, allDone&&nxt?'als Nächstes: '+nxt.name:it.name);

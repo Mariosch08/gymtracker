@@ -1,6 +1,6 @@
 // Sofort aus dem Cache starten (auch bei schlechtem Empfang), im Hintergrund aktualisieren.
 // Findet sich eine neue Version, meldet die App «Neue Version verfügbar».
-const CACHE = 'gym-tracker-v6', IMG = 'gym-tracker-img';
+const CACHE = 'gym-tracker-v7', IMG = 'gym-tracker-img';
 const FILES = ['./', './index.html', './exercises.js', './features.js', './fit.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
