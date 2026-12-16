@@ -62,7 +62,7 @@ function stats(){ if(cache.key===S.sessions) return cache.val;
     if(h<8) early=true; if(h>=21) late=true;
     (s.entries||[]).forEach(e=>{ if(e.cardio){ cardioMin+=+e.cardio.min||0; return } if(!e.sets||!e.sets.length) return;
       exIds.add(e.exId); const m=musOf(e); if(m){ if(!weekMus.has(wi)) weekMus.set(wi,new Set()); weekMus.get(wi).add(m) }
-      let top=0; e.sets.forEach(st=>{ sets++; ton+=setVol(st); maxKg=Math.max(maxKg,+st.kg||0); top=Math.max(top,e1rm(st)) });
+      let top=0; e.sets.forEach(st=>{ sets++; ton+=setVol(st); maxKg=Math.max(maxKg,eqKg(st)); top=Math.max(top,e1rm(st)) });
       if(best[e.exId]!=null&&top>best[e.exId]+0.01) prs++;
       best[e.exId]=Math.max(best[e.exId]||0,top) }) });
   const st=streaks([...weeks.keys()]);
@@ -155,13 +155,13 @@ function level(exId,rm){ const t=STD[exId], bw=bodyKg(); if(!t||!bw||!rm) return
   return {li,name:LEVELS[li],next:hi?LEVELS[li+1]:null,missing:hi?Math.max(0.5,Math.ceil((hi-rm)*2)/2):0,pct:hi?Math.max(0,Math.min(100,100*(rm-lo)/(hi-lo))):100} }
 function vProgExtra(id,pr){ const rm=oneRm(pr&&pr.best); if(!rm) return '';
   const L=level(id,rm);
-  let h=`<div class="xlvl"><div class="between"><span class="muted">Geschätztes 1RM <b style="color:var(--txt)">${rm} kg</b></span>${L?`<span class="chip hl">${L.name}</span>`:''}</div>`;
+  let h=`<div class="xlvl"><div class="between"><span class="muted">Geschätztes 1RM <b style="color:var(--txt)">${rm} kg</b>${isCable(id)?' <span class="putag">Single-Pulley</span>':''}</span>${L?`<span class="chip hl">${L.name}</span>`:''}</div>`;
   if(L) h+=`<div class="xbar blue"><i style="width:${L.pct}%"></i></div><div class="muted" style="font-size:13px;margin-top:3px">${L.next?`Noch ${L.missing} kg bis «${L.next}»`:'Höchste Stufe erreicht'}</div>`;
   else if(STD[id]&&!bodyKg()) h+=`<div class="muted" style="font-size:13px;margin-top:3px">Trag oben dein Körpergewicht ein, dann siehst du dein Stärke-Level.</div>`;
   return h+'</div>' }
 function vProgDetails(id,pr){ const rm=oneRm(pr&&pr.best); if(!rm) return '';
   const step=+ST().step||2.5, at=r=>Math.floor(rm/(1+r/30)/step)*step;
-  return `<div class="muted" style="margin-top:10px;font-size:13px">Aus dem 1RM abgeleitet: ${[3,5,8,10,12].map(r=>`${r} Wdh. ≈ <span style="color:var(--txt)">${r2(at(r))} kg</span>`).join(' · ')}</div>
+  return `<div class="muted" style="margin-top:10px;font-size:13px">Aus dem 1RM abgeleitet${isCable(id)?' (Single-Pulley, bei Dual '+puRatio()+':1 entsprechend mal '+puRatio()+')':''}: ${[3,5,8,10,12].map(r=>`${r} Wdh. ≈ <span style="color:var(--txt)">${r2(at(r))} kg</span>`).join(' · ')}</div>
     <div class="tools"><button class="btn xs ghost" data-act="x-share-best" data-id="${esc(id)}">📤 Rekord als Bild</button></div>` }
 function infoChips(id,best){ const rm=oneRm(best&&best.st); if(!rm) return ''; const L=level(id,rm);
   return `<span class="chip hl">1RM ≈ ${rm} kg</span>${L?`<span class="chip hl">${L.name}</span>`:''}` }
@@ -201,15 +201,15 @@ function vProgressTop(){ if(!S.sessions.length) return '';
 /* ================= Ghost-Modus ================= */
 const ghostOn=()=>ST().ghost!==false;
 function ghostTxt(it,r,ls){ let h='👻 '+fmtSet(ls); const reps=num(r.reps); if(reps==null) return h;
-  const cur={kg:num(r.kg)??(+ls.kg||0),reps}; if(it.uni) cur.repsR=num(r.repsR)??reps;
-  const a=e1rm(cur), b=e1rm(ls), dk=r2(cur.kg-(+ls.kg||0)), dr=effReps(cur)-effReps(ls), p=[];
+  const cur={kg:num(r.kg)??(+ls.kg||0),reps}; if(it.uni) cur.repsR=num(r.repsR)??reps; if(it.pu>1) cur.pu=it.pu;
+  const a=e1rm(cur), b=e1rm(ls), dk=puR(cur)===puR(ls)?r2(cur.kg-(+ls.kg||0)):r2(eqKg(cur)-eqKg(ls)), dr=effReps(cur)-effReps(ls), p=[];
   if(dk) p.push((dk>0?'+':'')+dk+' kg'); if(dr) p.push((dr>0?'+':'')+dr+' Wdh.');
   return h+(a>b+.01?` <span class="up">▲ ${p.join(' · ')}</span>`:a<b-.01?` <span class="down">▼ ${p.join(' · ')}</span>`:' <span style="color:var(--txt)">= gleich stark</span>') }
 function ghostRow(i,j,it,r,last){ const ls=ghostOn()&&last&&last.sets[j]; if(!ls) return '';
   return `<tr class="xgh"><td></td><td colspan="${it.uni?4:3}" id="gh${i}_${j}">${ghostTxt(it,r,ls)}</td></tr>` }
 function ghostBarInner(it,last){ const useVol=last.sets.some(s=>+s.kg>0), val=s=>useVol?setVol(s):(+s.reps||0)+(+s.repsR||0);
   const g=last.sets.slice(0,Math.max(1,it.rows.length)).reduce((a,s)=>a+val(s),0); if(!g) return '';
-  const me=it.rows.reduce((a,r)=>{ const reps=num(r.reps); if(reps==null) return a; const s={kg:num(r.kg)||0,reps}; if(it.uni) s.repsR=num(r.repsR)??reps; return a+val(s) },0);
+  const me=it.rows.reduce((a,r)=>{ const reps=num(r.reps); if(reps==null) return a; const s={kg:num(r.kg)||0,reps}; if(it.uni) s.repsR=num(r.repsR)??reps; if(it.pu>1) s.pu=it.pu; return a+val(s) },0);
   const u=useVol?' kg':' Wdh.', d=Math.round(me-g);
   return `<div class="between"><span>👻 ${useVol?'Volumen':'Wiederholungen'} gegen letztes Mal</span><span style="color:${me>=g?'var(--acc)':'var(--txt)'}">${me>=g?(d>0?'Geschlagen 🎉 +'+big(d)+u:'Gleichstand'):big(me)+' / '+big(g)+u}</span></div><div class="xbar"><i style="width:${Math.min(100,100*me/g)}%"></i></div>` }
 function ghostBar(i,it,last){ if(!ghostOn()||!last) return ''; return `<div class="xgb" id="gb${i}">${ghostBarInner(it,last)}</div>` }
@@ -387,7 +387,7 @@ function wrapped(y){ const inY=s=>new Date(s.date).getFullYear()===y, asc=[...S.
       if(before){ if(!p.base||e1rm(top)>e1rm(p.base)) p.base=top; return }
       p.n++; if(!p.base) p.base=top; if(!p.best||e1rm(top)>e1rm(p.best)) p.best=top;
       exN[e.exId]=(exN[e.exId]||0)+e.sets.length; exName[e.exId]=e.name; const m=musOf(e); if(m) mus[m]=(mus[m]||0)+e.sets.length;
-      e.sets.forEach(st=>{ w.sets++; w.ton+=setVol(st); w.reps+=(+st.reps||0)+(+st.repsR||0); if(!heavy||+st.kg>+heavy.st.kg) heavy={name:e.name,st} }) }) });
+      e.sets.forEach(st=>{ w.sets++; w.ton+=setVol(st); w.reps+=(+st.reps||0)+(+st.repsR||0); if(!heavy||eqKg(st)>eqKg(heavy.st)) heavy={name:e.name,st} }) }) });
   const top=o=>Object.entries(o).sort((a,b)=>b[1]-a[1])[0];
   const fe=top(exN); if(fe) w.fav={id:fe[0],name:exName[fe[0]],sets:fe[1]};
   const fm=top(mus); if(fm) w.muscle={name:fm[0],sets:fm[1]};
@@ -430,10 +430,11 @@ function drawPR(p){ const [cv,x]=canvas('#0b1f14','#14532d');
   txt(x,'🏆',150,250); txt(x,'NEUER REKORD',46,350,{c:'#4ade80',w:800});
   let y=wrapTxt(x,p.name,86,470,{lines:3});
   const main=(+p.st.kg||0)+' kg × '+p.st.reps+(p.st.repsR!=null&&p.st.repsR!==''?'/'+p.st.repsR:'');
+  if(puR(p.st)>1){ txt(x,'Dual Pulley '+puR(p.st)+':1 · ≈ '+r2(eqKg(p.st))+' kg Single',40,y+30,{w:600,c:'rgba(255,255,255,.75)'}); y+=50 }
   let px=190; x.font='800 '+px+'px '+FONT; while(x.measureText(main).width>900&&px>80){ px-=10; x.font='800 '+px+'px '+FONT }
   y=Math.max(y+px*.75,760); txt(x,main,px,y,{c:'#4ade80',w:800});
   const rm=oneRm(p.st); if(rm){ y+=110; txt(x,'Geschätztes 1RM: '+rm+' kg',52,y,{w:600}) }
-  if(p.prev){ y+=80; txt(x,'Vorher: '+(+p.prev.kg||0)+' kg × '+p.prev.reps,46,y,{w:500,c:'rgba(255,255,255,.7)'}) }
+  if(p.prev){ y+=80; txt(x,'Vorher: '+(+p.prev.kg||0)+' kg × '+p.prev.reps+(puR(p.prev)>1?' (≈'+r2(eqKg(p.prev))+')':''),46,y,{w:500,c:'rgba(255,255,255,.7)'}) }
   footer(x,new Date(p.date||Date.now()).toLocaleDateString('de-CH',{day:'numeric',month:'long',year:'numeric'})); return cv }
 function drawWrapped(w){ const [cv,x]=canvas('#2e1065','#14532d');
   txt(x,'MEIN TRAININGSJAHR',44,170,{c:'#c4b5fd',w:800}); txt(x,String(w.y),200,360,{w:800});

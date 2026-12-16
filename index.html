@@ -55,6 +55,8 @@ main{padding:12px;max-width:640px;margin:0 auto;padding-bottom:calc(var(--tabh) 
 .exname{font-weight:700;font-size:17px;line-height:1.25}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .chip{background:var(--card2);color:var(--mut);border:0;border-radius:8px;padding:3px 8px;font-size:13px}
+.putag{font-size:11px;color:var(--blue);border:1px solid var(--blue);border-radius:6px;padding:0 4px;margin-left:2px}
+.puhint{margin-top:6px;font-size:13px}
 button.chip{cursor:pointer}
 .chip.hl{color:var(--txt)}
 .badge{display:inline-block;background:#3a2f0b;color:var(--warn);border-radius:6px;padding:2px 8px;font-size:12px;font-weight:700;margin-top:8px}
@@ -168,7 +170,7 @@ CARDIO.forEach(([id,name,icon,fields])=>CARD[id]={id,name,icon,fields,muscle:'Ca
 const isCardio = id => !!CARD[id] || String(id).startsWith('cardio_');
 
 /* ================= State ================= */
-const APP_VERSION='7';
+const APP_VERSION='8';
 /* Zusatzfunktionen aus features.js (Heatmap, Abzeichen, Ghost usw.). Fehlt die Datei, läuft die App ohne sie weiter. */
 const fx=(n,...a)=>window.GTX&&GTX[n]?GTX[n](...a):'';
 const DEF_SETTINGS={step:2.5,defRest:90,defSets:3,defRepMin:8,defRepMax:12,autoTimer:true,autoInc:true,sound:true,vibrate:true,wake:true,notify:false};
@@ -190,9 +192,15 @@ const r2=x=>Math.round(x*100)/100;
 const fmtD=iso=>{try{return new Date(iso).toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'2-digit'})}catch(e){return''}};
 const fmtT=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const effReps=st=>st.repsR!=null&&st.repsR!==''?Math.min(+st.reps||0,+st.repsR||0):(+st.reps||0);
-const e1rm=st=>{const kg=+st.kg||0,r=effReps(st);return kg>0?kg*(1+r/30):r};
-const setVol=st=>(+st.kg||0)*((+st.reps||0)+(st.repsR!=null&&st.repsR!==''?(+st.repsR||0):0));
-const fmtSet=st=>esc(st.kg)+'×'+esc(st.reps)+(st.repsR!=null&&st.repsR!==''?'/'+esc(st.repsR):'');
+/* Dual Pulley: Satz hat pu = Übersetzung (z. B. 2 für 2:1). eqKg = Single-Pulley-Äquivalent, damit Rekorde, 1RM und Level vergleichbar bleiben. */
+const puR=st=>st&&+st.pu>1?+st.pu:1;
+const eqKg=st=>(+st.kg||0)/puR(st);
+const e1rm=st=>{const kg=eqKg(st),r=effReps(st);return kg>0?kg*(1+r/30):r};
+const setVol=st=>eqKg(st)*((+st.reps||0)+(st.repsR!=null&&st.repsR!==''?(+st.repsR||0):0));
+const fmtSet=st=>esc(st.kg)+'×'+esc(st.reps)+(st.repsR!=null&&st.repsR!==''?'/'+esc(st.repsR):'')+(puR(st)>1?' (≈'+r2(eqKg(st))+')':'');
+const puRatio=()=>+ST().puRatio>1?+ST().puRatio:2;
+const puName=r=>r>1?'Dual '+r+':1':'Single';
+const roundStep=x=>{ const s=+ST().step||2.5; return r2(Math.max(0,Math.round(x/s)*s)) };
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const weekStart=(d=new Date())=>{const w=new Date(d);w.setHours(0,0,0,0);w.setDate(w.getDate()-((w.getDay()+6)%7));return w};
 const ytLink=name=>'https://www.youtube.com/results?search_query='+encodeURIComponent(name+' richtige Ausführung');
@@ -205,6 +213,7 @@ const SUBVIEWS=['history','editsess','progress','plan','settings'];
 let hDepth=0, hSkip=0;
 try{ history.replaceState({d:0},'') }catch(e){}
 
+const isCable=id=>(window.CABLE||[]).includes(id)||(S.lib.custom||[]).some(c=>c.id===id&&c.cable);
 function exInfo(id){ return CAT[id] || CARD[id] || (S.lib.custom||[]).find(c=>c.id===id) || {id,name:id,muscle:'',cues:[]} }
 const exKind=id=>(window.EXKIND||{})[id]||'';  // 'bw' = Körpergewicht (kg = Zusatzgewicht), 'sec' = Sekunden statt Wdh.
 const setHead=(id,uni)=>`<tr><th></th><th>${exKind(id)?'+kg':'kg'}</th>${uni?(exKind(id)==='sec'?'<th>Links s</th><th>Rechts s</th>':'<th>Links</th><th>Rechts</th>'):`<th>${exKind(id)==='sec'?'Sek.':'Wdh.'}</th>`}<th></th></tr>`;
@@ -268,11 +277,22 @@ function makeItem(src){ const id=src.id||src.exId, info=exInfo(id);
   if(isCardio(id)) return {kind:'c',exId:id,name:src.name||info.name,target:src.target||'',vals:{},done:false};
   const it={kind:'s',exId:id,name:src.name||info.name,muscle:src.muscle||info.muscle,
     sets:src.sets||ST().defSets,repMin:src.repMin||ST().defRepMin,repMax:src.repMax||ST().defRepMax,rest:src.rest??ST().defRest,uni:src.uni!=null?!!src.uni:!!info.uni};
+  if(isCable(id)) it.pu=defaultPu(id);
   it.rows=makeRows(it); return it }
+/* Pulley-Vorgabe: im laufenden Training gewählt > zuletzt bei dieser Übung > Single */
+function defaultPu(id){ const t=S.draft&&S.draft.items.find(x=>x.puTouched&&isCable(x.exId)); if(t) return t.pu||0;
+  const l=lastFor(id); return l&&puR(l.sets[0])>1?puR(l.sets[0]):0 }
+/* Gewicht vom letzten Mal auf die aktuelle Pulley-Wahl umrechnen */
+function kgFor(ls,pu){ return puR(ls)===(pu>1?pu:1)?(+ls.kg||0):roundStep(eqKg(ls)*(pu>1?pu:1)) }
+function setPu(it,pu){ const old=it.pu>1?it.pu:1, nw=pu>1?pu:1; it.pu=pu>1?pu:0; it.puTouched=true;
+  if(old!==nw) it.rows.forEach(r=>{ if(!r.done&&num(r.kg)!=null&&num(r.kg)>0) r.kg=String(roundStep(num(r.kg)/old*nw)) }) }
+function puHint(it,last){ if(!(it.pu>1)) return '';
+  const v=it.rows.map((r,j)=>{ const ls=last&&(last.sets[j]||last.sets[last.sets.length-1]); const k=num(r.kg)??(ls?kgFor(ls,it.pu):null); return k!=null&&k>0?r2(k/it.pu):'–' });
+  return `≈ Single-Pulley: <span style="color:var(--txt)">${v.join(' · ')} kg</span>` }
 function makeRows(it){ const last=lastFor(it.exId), inc=shouldIncrease(it,last), step=+ST().step||2.5, rows=[];
   it.suggested=inc;
   for(let i=0;i<(it.sets||3);i++){ const ls=last&&(last.sets[i]||last.sets[last.sets.length-1]);
-    rows.push({kg:ls?String(r2((+ls.kg||0)+(inc&&+ls.kg>0?step:0))):'',reps:'',repsR:'',done:false}) }
+    const k=ls?kgFor(ls,it.pu):0; rows.push({kg:ls?String(r2(k+(inc&&k>0?step:0))):'',reps:'',repsR:'',done:false}) }
   return rows }
 function startWorkout(dayId){ const d=S.plan.days[dayId]; if(!d) return;
   S.draft={dayId,dayName:d.name,startedAt:Date.now(),note:'',items:(d.exercises||[]).map(makeItem)};
@@ -286,7 +306,7 @@ async function finish(){
   S.draft.items.forEach(it=>{
     if(it.kind==='c'){ const c={}; (CARD[it.exId]?CARD[it.exId].fields:Object.keys(it.vals)).forEach(f=>{ const v=num(it.vals[f]); if(v!=null) c[f]=v });
       if(c.min>0||it.done) entries.push({kind:'c',exId:it.exId,name:it.name,cardio:c}); return }
-    const sets=it.rows.filter(r=>r.done||(num(r.reps)||0)>0).map(r=>{ const s={kg:num(r.kg)||0,reps:num(r.reps)||0}; if(it.uni) s.repsR=num(r.repsR)??s.reps; return s });
+    const sets=it.rows.filter(r=>r.done||(num(r.reps)||0)>0).map(r=>{ const s={kg:num(r.kg)||0,reps:num(r.reps)||0}; if(it.uni) s.repsR=num(r.repsR)??s.reps; if(it.pu>1) s.pu=it.pu; return s });
     if(sets.length) entries.push({exId:it.exId,name:it.name,muscle:it.muscle||'',uni:!!it.uni,sets}) });
   if(!entries.length){toast('Noch nichts eingetragen');return}
   const preBadges=fx('badgeIds')||null;
@@ -406,7 +426,7 @@ function vWorkout(){
       return }
     const last=lastFor(it.exId), doneN=it.rows.filter(r=>r.done).length, all=doneN===it.rows.length;
     h+=`<div class="card ${all?'alldone':''}${fx('cardCls',i)}"><div class="exhead">${thumbHTML(it.exId)}<div class="grow"><div class="between"><div class="exname">${esc(it.name)}</div><span class="muted">${doneN}/${it.rows.length}</span></div>
-      <div class="chips"><span class="chip">${it.sets}×${it.repMin}–${it.repMax}${exKind(it.exId)==='sec'?' s':''}</span>${exKind(it.exId)==='bw'?'<span class="chip">Körpergewicht</span>':''}<button class="chip hl" data-act="rest-edit" data-i="${i}">⏱ ${fmtT(it.rest)}</button>${it.uni?'<span class="chip hl">einseitig</span>':''}${fx('exChips',i,it)}</div></div></div>`;
+      <div class="chips"><span class="chip">${it.sets}×${it.repMin}–${it.repMax}${exKind(it.exId)==='sec'?' s':''}</span>${exKind(it.exId)==='bw'?'<span class="chip">Körpergewicht</span>':''}<button class="chip hl" data-act="rest-edit" data-i="${i}">⏱ ${fmtT(it.rest)}</button>${it.uni?'<span class="chip hl">einseitig</span>':''}${isCable(it.exId)?`<button class="chip ${it.pu>1?'hl':''}" data-act="w-pu" data-i="${i}">⇅ ${puName(it.pu)}</button>`:''}${fx('exChips',i,it)}</div></div></div>`;
     if(S.restEdit===i) h+=`<div class="restbox"><button class="btn sm ghost" data-act="rest-m" data-i="${i}">−15 s</button><b>${fmtT(it.rest)}</b><button class="btn sm ghost" data-act="rest-p" data-i="${i}">+15 s</button></div>
       <div class="row" style="margin-top:6px">${planDayEx()?`<button class="btn xs ghost" data-act="rest-save" data-i="${i}">Im Plan speichern</button>`:''}<button class="btn xs" data-act="rest-close">Fertig</button></div>`;
     h+= last?`<div class="muted" style="margin-top:8px">Letztes Mal (${fmtD(last.date)}): <span style="color:var(--txt)">${last.sets.map(fmtSet).join(' · ')}</span></div>`
@@ -419,11 +439,11 @@ function vWorkout(){
     it.rows.forEach((r,j)=>{ const ls=last&&(last.sets[j]||last.sets[last.sets.length-1]);
       const ph=f=>ls&&ls[f]!=null&&ls[f]!==''?esc(ls[f]):(ls&&f==='repsR'?esc(ls.reps):it.repMin+'–'+it.repMax);
       h+=`<tr class="${r.done?'done':''}"><td class="n">${j+1}</td>
-        <td><div class="kgwrap"><button class="pm" data-act="kgm" data-i="${i}" data-j="${j}">−</button><input type="number" inputmode="decimal" step="0.25" data-k="kg${i}_${j}" data-f="kg" data-i="${i}" data-j="${j}" value="${esc(r.kg)}" placeholder="${ls?esc(ls.kg):exKind(it.exId)?'0':'kg'}"><button class="pm" data-act="kgp" data-i="${i}" data-j="${j}">+</button></div></td>
+        <td><div class="kgwrap"><button class="pm" data-act="kgm" data-i="${i}" data-j="${j}">−</button><input type="number" inputmode="decimal" step="0.25" data-k="kg${i}_${j}" data-f="kg" data-i="${i}" data-j="${j}" value="${esc(r.kg)}" placeholder="${ls?esc(kgFor(ls,it.pu)):exKind(it.exId)?'0':'kg'}"><button class="pm" data-act="kgp" data-i="${i}" data-j="${j}">+</button></div></td>
         <td style="width:${it.uni?18:24}%"><input type="number" inputmode="numeric" data-k="rp${i}_${j}" data-f="reps" data-i="${i}" data-j="${j}" value="${esc(r.reps)}" placeholder="${ph('reps')}"></td>
         ${it.uni?`<td style="width:18%"><input type="number" inputmode="numeric" data-k="rr${i}_${j}" data-f="repsR" data-i="${i}" data-j="${j}" value="${esc(r.repsR)}" placeholder="${ph('repsR')}"></td>`:''}
         <td style="width:48px"><button class="chk" data-act="done" data-i="${i}" data-j="${j}">✓</button></td></tr>${fx('ghostRow',i,j,it,r,last)}` });
-    h+=`</table>${fx('ghostBar',i,it,last)}<div class="tools"><button class="btn xs ghost" data-act="addset" data-i="${i}">+ Satz</button>${it.rows.length>1?`<button class="btn xs ghost" data-act="delset" data-i="${i}">− Satz</button>`:''}
+    h+=`</table>${it.pu>1?`<div class="muted puhint" id="puh${i}">${puHint(it,last)}</div>`:''}${fx('ghostBar',i,it,last)}<div class="tools"><button class="btn xs ghost" data-act="addset" data-i="${i}">+ Satz</button>${it.rows.length>1?`<button class="btn xs ghost" data-act="delset" data-i="${i}">− Satz</button>`:''}
       <button class="btn xs ghost" data-act="w-swap" data-i="${i}">⇄ Tauschen</button><button class="btn xs ghost ${it.uni?'on':''}" data-act="w-uni" data-i="${i}">Einseitig</button>${fx('exTools',i,it)}${moveTools}</div></div>` });
   h+=`<div class="row" style="margin-bottom:12px"><button class="btn ghost" style="flex:1" data-act="w-add">+ Übung</button><button class="btn ghost" style="flex:1" data-act="w-cardio">+ Cardio</button></div>
     <div class="card"><div class="muted" style="margin-bottom:6px">Notiz zum Training</div><textarea data-k="wnote" data-wnote="1" placeholder="Wie lief's? Energie, Schmerzen, …">${esc(D.note||'')}</textarea></div>
@@ -439,7 +459,9 @@ function vSummary(){ const s=S.summary;
     <button class="btn pri" style="margin-top:10px" data-act="nav" data-v="home">Fertig</button></div>` }
 
 function entryLine(e){ return e.cardio?`<div class="ex"><span class="muted">${esc((CARD[e.exId]||{}).icon||'❤️')} ${esc(e.name)}:</span> ${fmtCardio(e.cardio,(CARD[e.exId]||{}).fields)}</div>`
-  :`<div class="ex"><span class="muted">${esc(e.name)}:</span> ${(e.sets||[]).map(fmtSet).join(' · ')}</div>` }
+  :`<div class="ex"><span class="muted">${esc(e.name)}${puTag(e)}:</span> ${(e.sets||[]).map(fmtSet).join(' · ')}</div>` }
+const entryPu=e=>{ const s=(e.sets||[]).find(x=>puR(x)>1); return s?puR(s):0 };
+const puTag=e=>entryPu(e)?` <span class="putag">${puName(entryPu(e))}</span>`:'';
 function vHistory(){
   if(!S.sessions.length) return '<div class="card muted">Noch keine Trainings gespeichert.</div>';
   let h='', lastWeek='';
@@ -453,7 +475,11 @@ function vHistory(){
 function vEditSess(){ const s=S.editSess;
   let h=`<div class="card"><div class="muted">Training bearbeiten</div><div class="big" style="margin:0 0 10px">${esc(s.dayName||s.dayId)}</div>
     <div class="setrow" style="border:0;padding:0"><span class="muted">Datum und Zeit</span><input type="datetime-local" data-k="esdate" data-esdate="1" value="${esc(localDT(s.date))}" style="width:auto;flex:none;background:var(--card2);border:1px solid var(--line);color:var(--txt);border-radius:9px;padding:8px;font-size:16px;color-scheme:dark"></div></div>`;
+  const cab=(s.entries||[]).filter(e=>e.sets&&(isCable(e.exId)||entryPu(e)));
+  if(cab.length) h+=`<div class="card"><div class="muted" style="margin-bottom:8px">Kabelzug in diesem Training: Single oder Dual Pulley? Die kg bleiben, wie sie am Turm standen; Rekorde und Level rechnen bei Dual auf Single-Pulley um.</div>
+    <div class="row"><button class="btn sm ghost" style="flex:1" data-act="es-puall" data-v="0">Alle Single</button><button class="btn sm ghost" style="flex:1" data-act="es-puall" data-v="${puRatio()}">Alle ${puName(puRatio())}</button></div></div>`;
   (s.entries||[]).forEach((e,i)=>{ h+=`<div class="card"><div class="between"><div class="exname">${esc(e.name)}</div><button class="btn xs danger" data-act="es-delex" data-i="${i}">Entfernen</button></div>`;
+    if(e.sets&&(isCable(e.exId)||entryPu(e))) h+=`<div class="chips" style="margin-top:6px"><button class="chip ${entryPu(e)?'hl':''}" data-act="es-pu" data-i="${i}">⇅ ${puName(entryPu(e))}</button>${entryPu(e)?`<span class="muted" style="font-size:13px">≈ Single: ${e.sets.map(x=>r2(eqKg(x))).join(' · ')} kg</span>`:''}</div>`;
     if(e.cardio){ const fl=(CARD[e.exId]||{}).fields||Object.keys(e.cardio);
       h+=`<div class="cgrid">${fl.map(f=>`<div><label>${esc((CARDIO_FIELDS[f]||[f])[0])}</label><input type="number" inputmode="decimal" data-k="esc${i}_${f}" data-esc="${f}" data-i="${i}" value="${esc(e.cardio[f]??'')}"></div>`).join('')}</div></div>`; return }
     const uni=e.uni||(e.sets||[]).some(x=>x.repsR!=null);
@@ -490,14 +516,17 @@ function vProgress(){
   if(!order.length) return h+'<div class="card muted">Noch keine Daten.</div>';
   order.forEach(id=>{
     const pts=[]; S.sessions.forEach(s=>{const e=(s.entries||[]).find(x=>x.exId===id&&x.sets); if(e&&e.sets.length){
-      const best=e.sets.reduce((a,b)=>e1rm(b)>e1rm(a)?b:a); pts.push({date:s.date,best,e1:e1rm(best),vol:e.sets.reduce((v,x)=>v+setVol(x),0)})}});
+      const best=e.sets.reduce((a,b)=>e1rm(b)>e1rm(a)?b:a); pts.push({sid:s.id,date:s.date,best,pu:entryPu(e),e1:e1rm(best),vol:e.sets.reduce((v,x)=>v+setVol(x),0)})}});
     const nm=names[id]||exInfo(id).name;
     h+=`<div class="card prog"><div class="exhead">${thumbHTML(id)}<div class="grow"><div class="between"><div class="exname">${esc(nm)}</div>${pts.length?`<button class="btn xs ghost" data-act="prog-tog" data-id="${esc(id)}">${S.openProg[id]?'Weniger':'Details'}</button>`:''}</div>`;
     if(!pts.length){h+='<div class="muted">Noch keine Daten.</div></div></div></div>';return}
-    const pr=pts.reduce((a,b)=>b.e1>a.e1?b:a), diff=r2(+pts[0].best.kg-+pts[pts.length-1].best.kg);
+    const pr=pts.reduce((a,b)=>b.e1>a.e1?b:a), diff=r2(eqKg(pts[0].best)-eqKg(pts[pts.length-1].best));
     h+=`<div class="muted">Rekord <span style="color:var(--txt)">${fmtSet(pr.best)}</span> · ${pts.length}× · ${diff>0?`<span class="up">+${diff} kg</span>`:diff<0?`<span class="down">${diff} kg</span>`:'±0 kg'}</div>${fx('progExtra',id,pr)}</div></div>`;
     h+=spark(pts.slice(0,30).reverse().map(p=>p.e1));
-    if(S.openProg[id]) h+=`<table><tr><th>Datum</th><th>Bester Satz</th><th>Volumen</th></tr>${pts.slice(0,10).map(p=>`<tr><td>${fmtD(p.date)}</td><td>${fmtSet(p.best)} kg</td><td>${Math.round(p.vol)} kg</td></tr>`).join('')}</table>${fx('progDetails',id,pr)}`;
+    const cab=isCable(id)||pts.some(p=>p.pu);
+    if(S.openProg[id]) h+=`<table><tr><th>Datum</th><th>Bester Satz</th><th>Volumen</th>${cab?'<th>Pulley</th>':''}</tr>${pts.slice(0,cab?30:10).map(p=>`<tr><td>${fmtD(p.date)}</td><td>${fmtSet(p.best)} kg</td><td>${Math.round(p.vol)} kg</td>${cab?`<td><button class="chip ${p.pu?'hl':''}" data-act="prog-pu" data-id="${esc(id)}" data-sid="${esc(p.sid)}">${puName(p.pu)}</button></td>`:''}</tr>`).join('')}</table>
+      ${cab?`<div class="muted" style="margin-top:8px;font-size:13px">Pulley antippen, um ein vergangenes Training umzustellen. Bei Dual zählen Rekorde, Volumen und Level mit dem Single-Pulley-Wert (in Klammern).</div>
+      <div class="tools"><button class="btn xs ghost" data-act="prog-puall" data-id="${esc(id)}" data-v="${puRatio()}">${S.confirm==='pua'+id+puRatio()?'Wirklich alle?':'Alle bisherigen: '+puName(puRatio())}</button><button class="btn xs ghost" data-act="prog-puall" data-id="${esc(id)}" data-v="0">${S.confirm==='pua'+id+'0'?'Wirklich alle?':'Alle bisherigen: Single'}</button></div>`:''}${fx('progDetails',id,pr)}`;
     h+='</div>' });
   return h }
 
@@ -522,6 +551,8 @@ function vSettings(){ const s=ST(), st=+s.step||2.5;
   const chk=(k,l)=>`<label class="chkrow"><span>${l}</span><input type="checkbox" data-set="${k}" ${s[k]!==false?'checked':''}></label>`;
   let h=`<div class="sec">Training</div><div class="card">
     <div class="setrow"><span>Gewichtsschritt (+/− und Steigerung)</span><select data-setsel="step">${[0.5,1,1.25,2,2.5,5].map(v=>`<option value="${v}" ${v===st?'selected':''}>${v} kg</option>`).join('')}</select></div>
+    <div class="setrow"><span>Dual-Pulley-Übersetzung (Kabelzug)</span><select data-setsel="puRatio">${[2,3,4].map(v=>`<option value="${v}" ${v===puRatio()?'selected':''}>${v}:1${v===2?' (üblich)':''}</option>`).join('')}</select></div>
+    <div class="muted" style="font-size:13px;margin:-2px 0 8px">Bei Dual Pulley (z. B. Kabelturm mit zwei Rollen) kommt am Griff nur ein Teil des angezeigten Gewichts an. Bei 2:1 entsprechen 40 kg am Turm etwa 20 kg an einem normalen Single-Pulley. Umstellen kannst du pro Übung im Training mit «⇅».</div>
     ${chk('autoInc','Gewicht automatisch erhöhen, wenn alle Wdh. geschafft')}
     ${chk('autoTimer','Pausen-Timer nach jedem Satz starten')}
     ${chk('wake','Bildschirm während Training anlassen')}
@@ -581,6 +612,7 @@ function pickList(){ const M=S.modal, q=M.q.trim().toLowerCase();
   h+=`<div class="sec">Eigene Übung anlegen</div><input type="text" data-k="mnn" data-nn="1" value="${esc(M.newName||M.q)}" placeholder="Name der Übung">
     <select data-nm="1" style="margin-top:6px">${MUSCLES.map(m=>`<option ${m===(M.newMuscle||M.muscle||'Brust')?'selected':''}>${esc(m)}</option>`).join('')}</select>
     <label class="chkrow" style="border:0"><span>Einseitig (links/rechts getrennt)</span><input type="checkbox" data-nu="1" ${M.newUni?'checked':''}></label>
+    <label class="chkrow" style="border:0"><span>Am Kabelzug (Single/Dual Pulley wählbar)</span><input type="checkbox" data-ncab="1" ${M.newCable?'checked':''}></label>
     <button class="btn" style="width:100%;margin-top:4px" data-act="m-create">Anlegen und auswählen</button>`;
   return h }
 function vInfo(id){ const i=exInfo(id), best=bestFor(id), hist=[];
@@ -596,7 +628,7 @@ function vInfo(id){ const i=exInfo(id), best=bestFor(id), hist=[];
 
 /* ================= Aktionen ================= */
 function confirmTap(key){ if(S.confirm===key){S.confirm=null;return true} S.confirm=key; clearTimeout(confirmTap._t); confirmTap._t=setTimeout(()=>{S.confirm=null;render()},3000); render(); return false }
-function openPicker(mode,extra){ S.modal={mode,q:'',scope:'today',newName:'',newMuscle:'',newUni:false,...extra}; render() }
+function openPicker(mode,extra){ S.modal={mode,q:'',scope:'today',newName:'',newMuscle:'',newUni:false,newCable:false,...extra}; render() }
 function planEntry(id,old){ const info=exInfo(id);
   if(isCardio(id)) return {id,name:info.name,kind:'c',target:old&&old.target||''};
   return {id,name:info.name,muscle:info.muscle,sets:old&&old.sets||ST().defSets,repMin:old&&old.repMin||ST().defRepMin,repMax:old&&old.repMax||ST().defRepMax,rest:old&&old.rest!=null?old.rest:ST().defRest,uni:!!info.uni} }
@@ -654,6 +686,9 @@ document.addEventListener('click',async e=>{
   case 'w-swap': openPicker('w-swap',{i,cur:D.items[i].exId,muscle:D.items[i].muscle,only:D.items[i].kind==='c'?'cardio':null}); break;
   case 'w-add': openPicker('w-add',{}); break;
   case 'w-cardio': openPicker('w-cardio',{only:'cardio'}); break;
+  case 'w-pu': { const it=D.items[i], pu=it.pu>1?0:puRatio(); let n=0;
+    D.items.forEach(x=>{ if(x.kind==='s'&&isCable(x.exId)){ setPu(x,pu); n++ } });
+    toast(pu?`Dual Pulley ${pu}:1${n>1?' für alle Kabelübungen in diesem Training':''}`:`Single Pulley${n>1?' für alle Kabelübungen in diesem Training':''}`); saveDraft(); render(); break }
   case 'w-uni': { const it=D.items[i]; it.uni=!it.uni; it.rows.forEach(r=>{ if(r.repsR==null) r.repsR='' }); saveDraft(); render(); break }
   case 'w-up': moveArr(D.items,i,-1); saveDraft(); render(); break;
   case 'w-down': moveArr(D.items,i,1); saveDraft(); render(); break;
@@ -672,10 +707,19 @@ document.addEventListener('click',async e=>{
   case 'es-open': { const s=S.sessions.find(x=>x.id===b.dataset.id); if(s){S.editSess=clone(s);S.view='editsess';render();scrollTo(0,0)} break }
   case 'es-delset': S.editSess.entries[i].sets.splice(j,1); render(); break;
   case 'es-addset': { const st=S.editSess.entries[i].sets, l=st[st.length-1]; st.push(l?{...l}:{kg:0,reps:0}); render(); break }
+  case 'es-pu': { const e=S.editSess.entries[i], pu=entryPu(e)?0:puRatio(); e.sets.forEach(x=>{ if(pu) x.pu=pu; else delete x.pu }); render(); break }
+  case 'es-puall': { const pu=+b.dataset.v||0; (S.editSess.entries||[]).forEach(e=>{ if(e.sets&&(isCable(e.exId)||entryPu(e))) e.sets.forEach(x=>{ if(pu) x.pu=pu; else delete x.pu }) }); render(); break }
+  case 'prog-pu': { const s=S.sessions.find(x=>x.id===b.dataset.sid); if(!s) break; const d=clone(s); delete d.id;
+    const e=(d.entries||[]).find(x=>x.exId===b.dataset.id&&x.sets); if(!e) break; const pu=entryPu(e)?0:puRatio();
+    e.sets.forEach(x=>{ if(pu) x.pu=pu; else delete x.pu }); write('sessions/'+s.id,d).catch(()=>{}); break }
+  case 'prog-puall': { const id=b.dataset.id, pu=+b.dataset.v||0; if(!confirmTap('pua'+id+pu)) break; let n=0;
+    for(const s of S.sessions){ const d=clone(s); delete d.id; const e=(d.entries||[]).find(x=>x.exId===id&&x.sets); if(!e||!!entryPu(e)===!!pu&&(!pu||entryPu(e)===pu)) continue;
+      e.sets.forEach(x=>{ if(pu) x.pu=pu; else delete x.pu }); try{ await write('sessions/'+s.id,d); n++ }catch(err){ break } }
+    toast(n?`${n} Training${n===1?'':'s'} auf ${puName(pu)} gesetzt`:'Nichts geändert'); break }
   case 'es-delex': S.editSess.entries.splice(i,1); render(); break;
   case 'es-save': { const s=clone(S.editSess), id=s.id; delete s.id;
     s.entries=(s.entries||[]).map(en=>{ if(en.cardio){ const c={}; Object.entries(en.cardio).forEach(([f,v])=>{ const n=num(v); if(n!=null) c[f]=n }); return {...en,cardio:c} }
-      return {...en,sets:(en.sets||[]).map(x=>{ const o={kg:num(x.kg)||0,reps:num(x.reps)||0}; if(x.repsR!=null&&x.repsR!=='') o.repsR=num(x.repsR)||0; return o }).filter(x=>x.reps>0)} })
+      return {...en,sets:(en.sets||[]).map(x=>{ const o={kg:num(x.kg)||0,reps:num(x.reps)||0}; if(x.repsR!=null&&x.repsR!=='') o.repsR=num(x.repsR)||0; if(+x.pu>1) o.pu=+x.pu; return o }).filter(x=>x.reps>0)} })
       .filter(en=>en.cardio||en.sets.length);
     try{await write('sessions/'+id,s);toast('Gespeichert');S.editSess=null;S.view='history';render()}catch(err){} break }
   case 'prog-tog': S.openProg[b.dataset.id]=!S.openProg[b.dataset.id]; render(); break;
@@ -732,7 +776,7 @@ document.addEventListener('click',async e=>{
   case 'm-create': { const nm=(S.modal.newName||S.modal.q||'').trim(); if(!nm){toast('Namen eingeben');return}
     const ms=S.modal.newMuscle||S.modal.muscle||'Brust';
     const id='c_'+nm.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'_').slice(0,30)+'_'+Date.now().toString(36);
-    S.lib.custom=[...(S.lib.custom||[]),{id,name:nm,muscle:ms,uni:!!S.modal.newUni}]; saveLib().catch(()=>{}); pick(id); break }
+    S.lib.custom=[...(S.lib.custom||[]),{id,name:nm,muscle:ms,uni:!!S.modal.newUni,cable:!!S.modal.newCable}]; saveLib().catch(()=>{}); pick(id); break }
   /* Timer */
   case 'tplus': if(S.timer){S.timer.end=Math.max(S.timer.end,Date.now())+15000;S.timer.total=Math.max(S.timer.total,(S.timer.end-Date.now())/1000);S.timer.beeped=false;lsSet('gt_timer',S.timer);tick()} break;
   case 'tminus': if(S.timer){S.timer.end-=15000;lsSet('gt_timer',S.timer);tick()} break;
@@ -740,7 +784,7 @@ document.addEventListener('click',async e=>{
   }
 });
 document.addEventListener('input',e=>{ const t=e.target, ds=t.dataset;
-  if(ds.f&&S.draft){ const it=S.draft.items[+ds.i]; if(it&&it.rows){it.rows[+ds.j][ds.f]=t.value; saveDraft()} }
+  if(ds.f&&S.draft){ const it=S.draft.items[+ds.i]; if(it&&it.rows){it.rows[+ds.j][ds.f]=t.value; saveDraft(); const ph=$('puh'+ds.i); if(ph&&ds.f==='kg') ph.innerHTML=puHint(it,lastFor(it.exId))} }
   else if(ds.cv&&S.draft){ const it=S.draft.items[+ds.i]; if(it){ it.vals[ds.cv]=t.value; saveDraft() } }
   else if(ds.wnote&&S.draft){ S.draft.note=t.value; saveDraft() }
   else if(ds.peEx&&S.planEdit){ S.planEdit.days[ds.peEx].exercises[+ds.i][ds.field]=t.value; peChange() }
@@ -769,6 +813,7 @@ document.addEventListener('change',e=>{ const t=e.target, ds=t.dataset;
   else if(ds.setnum){ const v=num(t.value); if(v==null||v<0){render();return} S.settings={...S.settings,[ds.setnum]:Math.round(v)}; saveSettings().catch(()=>{}) }
   else if(ds.nm&&S.modal){ S.modal.newMuscle=t.value }
   else if(ds.nu&&S.modal){ S.modal.newUni=t.checked }
+  else if(ds.ncab&&S.modal){ S.modal.newCable=t.checked }
   else if(ds.imp&&t.files&&t.files[0]){ const fr=new FileReader(); fr.onload=()=>{ try{ const d=JSON.parse(fr.result);
       if(!d||(!d.plan&&!Array.isArray(d.sessions))) throw 0; d.sessions=Array.isArray(d.sessions)?d.sessions:[]; S.importData=d; render() }catch(err){ toast('Keine gültige Backup-Datei') } }; fr.readAsText(t.files[0]) }
 });
