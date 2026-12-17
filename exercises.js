@@ -105,6 +105,11 @@ window.EXKIND = {
  plank:'sec',
 };
 
+/* Kabelzug-Übungen: hier kann man «Single» oder «Dual Pulley» wählen. Bei Dual Pulley (meist 2:1)
+   zeigt der Turm mehr an, als am Griff ankommt; die App rechnet auf Single-Pulley um (kg ÷ Übersetzung). */
+window.CABLE = ['cable_cross','lat_raise_cable','face_pull','tri_pushdown','tri_rope','overhead_ext',
+ 'lat_pulldown','lat_pulldown_close','row_close','row_wide','pullover','cable_curl','bayesian_curl','crunch_cable'];
+
 /* Cardio: [id, Name, Icon, Felder] – mögliche Felder: min, dist, floors, spm, speed, incline, level, kcal, hr */
 window.CARDIO = [
  ['cardio_stair','Stairmaster','🪜',['min','floors','spm','kcal','hr']],

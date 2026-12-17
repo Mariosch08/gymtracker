@@ -138,7 +138,7 @@
         const timed = TIMED[e.exId];
         const work = timed ? Math.min(slot, Math.max(5, st.reps || 0)) : Math.min(45, Math.max(10, slot * 0.4));
         const reps = timed ? null : (st.reps || 0);
-        sets.push({ start: t, dur: work, type: 1, cat, sub: subT, reps, kg: st.kg > 0 ? st.kg : null });
+        sets.push({ start: t, dur: work, type: 1, cat, sub: subT, reps, kg: st.kg > 0 ? st.kg / (st.pu > 1 ? st.pu : 1) : null }); // Dual Pulley: Single-Pulley-Äquivalent
         t += work;
         const rest = slot - work;
         if (rest >= 1) { sets.push({ start: t, dur: rest, type: 0 }); t += rest; }
